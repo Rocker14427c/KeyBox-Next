@@ -67,7 +67,7 @@ kb_try_candidate() { # source|label|url|hint
         return 1
     fi
     # sanity: reject HTML error pages early
-    if head -c 200 "$_raw" 2>/dev/null | grep -qi "<!doctype html\|<html"; then
+    if head -c 200 "$_raw" 2>/dev/null | grep -qiE "<!doctype html|<html"; then
         rm -f "$_raw"
         echo "NO|0|$_src|$_lab|$_url|HTML page, not a keybox|"
         return 1
@@ -286,7 +286,7 @@ kb_repair() { # [force]
         return 0
     fi
 
-    kb_log "check failed: verdict=$_v ($_vl); reason=$_vl"
+    kb_log "check failed: verdict=$_v — $_vl"
     if [ "$(kb_cfg_get auto_update 1)" != "1" ] && [ "$_force" != "force" ]; then
         kb_log "auto_update=0 — not replacing"
         return 1

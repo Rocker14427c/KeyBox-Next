@@ -1,8 +1,8 @@
 #!/system/bin/sh
 # KeyBox — attestation engine detection + integrity status evaluation.
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
-# v0.2.0 bundles TEESimulator-RS inside this module ("bundled" engine) and a
+# v0.2.1 bundles TEESimulator-RS inside this module ("bundled" engine) and a
 # byte-patched PlayIntegrityFork for the build/property spoof, so KeyBox works
 # without any external module. If an external TrickyStore-class engine
 # (TrickyStore / TrickyStoreOSS / TEESimulator-RS / TEESimulator-JM / Oh My
@@ -64,7 +64,7 @@ kb_detect_engine() {
     # ---- external engines (fallback) --------------------------------------
     if kb_mod_active "$MODS_DIR/tricky_store"; then
         _dir="$MODS_DIR/tricky_store"; _mod=tricky_store
-        if grep -qa "TEESimulator\|tee_classes" "$_dir/module.prop" 2>/dev/null || [ -f "$_dir/tee_classes.dex" ] \
+        if grep -qaE "TEESimulator|tee_classes" "$_dir/module.prop" 2>/dev/null || [ -f "$_dir/tee_classes.dex" ] \
            || { [ -f "$_dir/daemon" ] && grep -qa "TEESimulator" "$_dir/daemon" 2>/dev/null; }; then
             _eng="teesim-rs"; _name="TEESimulator-RS"
             pidof TEESimulator >/dev/null 2>&1 && _run=1
@@ -91,15 +91,43 @@ kb_detect_engine() {
     echo "$_eng"
 }
 
-# Is the bundled TEESimulator-RS daemon alive? Verified by cmdline containing
-# OUR tee_classes.dex path, so neither an external TEESimulator process nor
-# any other process merely named TEESimulator can count as ours.
+# Is the bundled TEESimulator-RS daemon alive?
+#   app_process --nice-name=TEESimulator wipes its argv block in memory
+#   (AndroidRuntime::setArgv0 memsets it), so /proc/<pid>/cmdline reads just
+#   "TEESimulator" and can NOT be used to tell our daemon from any other.
+#   What does survive is the mmapped classpath dex: our process maps
+#   <moddir>/tee_classes.dex, an external engine maps its own classes.dex.
 kb_bundled_alive() {
-    for _bp in $(pidof TEESimulator 2>/dev/null); do
+    _pids=$(pidof TEESimulator 2>/dev/null)
+    [ -n "$_pids" ] || return 1
+    _maps_ok=1
+    for _bp in $_pids; do
+        # 1. cmdline (harness, and any launcher that did not wipe argv)
         case "$(tr '\0' ' ' < "/proc/$_bp/cmdline" 2>/dev/null)" in
             *"$KB_MOD/tee_classes.dex"*) return 0 ;;
         esac
+        if [ -r "/proc/$_bp/maps" ]; then
+            # 2. the classpath dex or its ART oat cache is mapped
+            grep -qa "tee_classes" "/proc/$_bp/maps" 2>/dev/null && return 0
+            #    or the native cert generator we seeded into the private dir
+            [ -n "${KB_TEE_CFG:-}" ] && grep -qa "${KB_TEE_CFG}/libcertgen.so" "/proc/$_bp/maps" 2>/dev/null && return 0
+        else
+            _maps_ok=0
+        fi
+        # 3. the supervisor launches the daemon from the module dir (cwd)
+        _cwd=$(readlink "/proc/$_bp/cwd" 2>/dev/null)
+        [ -n "$_cwd" ] && [ "$_cwd" = "$KB_MOD" ] && return 0
     done
+    # 4. hardened kernel: /proc/<pid>/maps unreadable AND cwd hidden. In bundled
+    #    mode the conflict shield has disabled external engines, so a
+    #    TEESimulator process can only be ours. (Only used when maps was not
+    #    readable at all — never just because the check failed to match.)
+    if [ "$_maps_ok" = "0" ] && [ "$(kb_cfg_get use_bundled 1)" = "1" ]; then
+        for _m in tricky_store teesim oh_my_keymint; do
+            kb_mod_active "$MODS_DIR/$_m" && return 1
+        done
+        return 0
+    fi
     return 1
 }
 
@@ -207,11 +235,28 @@ kb_bundled_ensure() {
     [ "$KB_ENGINE" = "bundled" ] || return 1
     kb_tee_seed
     if kb_bundled_alive; then return 0; fi
+    # a start was requested < 30 s ago — give the daemon time to come up before
+    # spawning another one (concurrent WebUI/Action/daemon callers)
+    _st=$(kb_state_get engine_start_ts 0)
+    case "$_st" in ''|*[!0-9]*) _st=0;; esac
+    _now=$(kb_now)
+    if [ "$_st" -gt 0 ] && [ $(( _now - _st )) -lt 30 ] 2>/dev/null; then return 0; fi
+    kb_state_set engine_start_ts "$_now"
     [ -f "$KB_MOD/supervisor" ] && chmod 755 "$KB_MOD/supervisor" 2>/dev/null
     [ -f "$KB_MOD/inject" ] && chmod 755 "$KB_MOD/inject" 2>/dev/null
     [ -f "$KB_MOD/daemon" ] && chmod 755 "$KB_MOD/daemon" 2>/dev/null
-    ( cd "$KB_MOD" 2>/dev/null && exec "$KB_MOD/supervisor" "$KB_MOD/daemon" "$KB_MOD" ) >/dev/null 2>&1 &
-    kb_log "bundled engine start requested"
+    [ -f "$KB_MOD/libTEESimulator.so" ] && chmod 755 "$KB_MOD/libTEESimulator.so" 2>/dev/null
+    # stderr goes to a small file so a failed start is diagnosable (logcat is
+    # not always reachable from a script)
+    ( cd "$KB_MOD" 2>/dev/null && exec "$KB_MOD/supervisor" "$KB_MOD/daemon" "$KB_MOD" ) >/dev/null 2>"$KB_TMP/engine_start.err" &
+    _spid=$!
+    kb_log "bundled engine start requested (pid $_spid)"
+    # quick probe: if nothing is alive 4 s later, record what the launcher said
+    ( sleep 4
+      kb_bundled_alive >/dev/null 2>&1 && exit 0
+      _err=$(head -c 300 "$KB_TMP/engine_start.err" 2>/dev/null | tr '\n\r' '  ')
+      kb_log "bundled engine not alive 4 s after start${_err:+ — $_err}"
+    ) >/dev/null 2>&1 &
     return 0
 }
 
@@ -263,10 +308,28 @@ kb_patch_fresh() {
 }
 
 # ------------------------------------------------------------------ GMS -----
+# `dumpsys package` takes seconds on-device, and the status snapshot is polled
+# by the WebUI — so the version is cached in state (TTL 12 h, and the boot id
+# resets it naturally through kb_state boot_id handling in service.sh).
 kb_gms_version() {
-    _v=$(dumpsys package com.google.android.gms 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1)
-    [ -z "$_v" ] && _v=$(dumpsys package com.google.android.gms 2>/dev/null | grep -m1 versionName | tr -d ' ' | sed 's/versionName=//')
-    echo "${_v:-unknown}"
+    _gv=$(kb_state_get gms_version "")
+    _gts=$(kb_state_get gms_version_ts 0)
+    case "$_gts" in ''|*[!0-9]*) _gts=0;; esac
+    _gn=$(kb_now)
+    if [ -n "$_gv" ] && [ "$_gv" != "unknown" ] && [ $(( _gn - _gts )) -lt 43200 ] 2>/dev/null; then
+        echo "$_gv"; return 0
+    fi
+    _v=""
+    if command -v dumpsys >/dev/null 2>&1; then
+        _v=$(dumpsys package com.google.android.gms 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1)
+        [ -z "$_v" ] && _v=$(dumpsys package com.google.android.gms 2>/dev/null | grep -m1 versionName | tr -d ' ' | sed 's/versionName=//')
+    fi
+    if [ -n "$_v" ]; then
+        kb_state_set gms_version "$_v" 2>/dev/null
+        kb_state_set gms_version_ts "$_gn" 2>/dev/null
+        echo "$_v"; return 0
+    fi
+    echo "${_gv:-unknown}"
 }
 
 # A "targeted" package is one the attestation engine intercepts for.
@@ -329,7 +392,10 @@ kb_status_eval() {
     ST_KEYBOX_CHAIN=0; ST_KEYBOX_SIG=0; ST_KEYBOX_KM=3; ST_KEYBOX_SW=0; ST_KEYBOX_ROOTPIN=0; ST_KEYBOX_FALLBACK=0; ST_KEYBOX_EXP=0
 
     if [ -s "$_kbp" ]; then
-        _ev=$(kb_eval_xml "$_kbp" 2>/dev/null)
+        # cached: same inputs → same verdict; a changed keybox/CRL/pins/dex
+        # re-evaluates automatically (see kb_eval_cached). The repair path
+        # (kb_check_current) always evaluates live.
+        _ev=$(kb_eval_cached "$_kbp" 2>/dev/null)
         ST_VERDICT=$(printf '%s\n' "$_ev" | sed -n 's/^verdict=//p')
         ST_LABEL=$(printf '%s\n' "$_ev" | sed -n 's/^label=//p')
         ST_SERIAL=$(printf '%s\n' "$_ev" | sed -n 's/^serial=//p')
@@ -341,6 +407,7 @@ kb_status_eval() {
         ST_KEYBOX_ROOTPIN=$(printf '%s\n' "$_ev" | sed -n 's/^root_pinned=//p')
         ST_KEYBOX_FALLBACK=$(printf '%s\n' "$_ev" | sed -n 's/^fallback=//p')
         ST_KEYBOX_EXP=$(printf '%s\n' "$_ev" | sed -n 's/^not_after=//p')
+        case "${ST_KEYBOX_DAYS:-}" in ''|*[!0-9]*) ST_KEYBOX_DAYS=0;; esac
     fi
 
     _kbok=0
@@ -396,10 +463,19 @@ kb_status_eval() {
     return 0
 }
 
-# Write the indicator into module.prop: exactly the three dots.
+# Write the indicator into module.prop:
+#   "Status:- 🟢🟢🟢 🥳" when all three pass, else "Status:- 🟢🔴🔴"
 #   1st = BASIC · 2nd = DEVICE · 3rd = STRONG   (🟢 pass / 🔴 fail)
 kb_status_write_desc() {
-    kb_write_desc "$ST_DOTS"
+    if [ "${ST_LEVEL:-FAIL}" = "STRONG" ]; then
+        kb_write_desc "Status:- ${ST_DOTS} 🥳"
+    else
+        kb_write_desc "Status:- ${ST_DOTS}"
+    fi
+    # keep a JSON snapshot for the WebUI fast path (see ui.sh status)
+    kb_status_json > "$KB_CACHE/status.json.tmp" 2>/dev/null && \
+        { mv -f "$KB_CACHE/status.json.tmp" "$KB_CACHE/status.json" 2>/dev/null; chmod 600 "$KB_CACHE/status.json" 2>/dev/null; }
+    return 0
 }
 
 # JSON snapshot for the WebUI (single-quote-safe, no jq needed)

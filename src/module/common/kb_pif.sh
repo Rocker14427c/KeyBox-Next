@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — Play Integrity fingerprint (PIF) subsystem.
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # The bundled PlayIntegrityFork (zygisk) hooks GMS DroidGuard + Play Store and
 # spoofs Build fields + system properties from custom.pif.prop in this module
@@ -267,7 +267,7 @@ kb_pif_try() { # source label url
         echo "NO|download failed|$_src|$_lab"; return 1
     fi
     # a prop, not an HTML error page
-    if head -c 200 "$_raw" 2>/dev/null | grep -qi '<!doctype\|<html'; then
+    if head -c 200 "$_raw" 2>/dev/null | grep -qiE '<!doctype|<html'; then
         rm -f "$_raw"; echo "NO|HTML page|$_src|$_lab"; return 1
     fi
     grep -q '^FINGERPRINT=' "$_raw" 2>/dev/null || { rm -f "$_raw"; echo "NO|no FINGERPRINT|$_src|$_lab"; return 1; }

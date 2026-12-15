@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — Action button (manual update).
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # Tapping Action in the root manager (KernelSU / APatch / MMRL / Magisk) runs
 # this: it verifies the current keybox AND the current fingerprint with the
@@ -37,7 +37,7 @@ bad()  { say "${R}✘${N} $*"; }
 warn() { say "${Y}!${N} $*"; }
 
 say ""
-say "${B}KeyBox v0.2.0${N}  —  manual integrity check & update"
+say "${B}KeyBox-Next ${KB_VERSION}${N}  —  manual integrity check & update"
 say ""
 
 if ! kb_lock action; then
@@ -214,7 +214,7 @@ kb_status_write_desc
 say ""
 say "  ${B}Integrity estimate${N} : ${ST_DOTS}  ${B}${ST_LEVEL}${N}"
 _kblab="$ST_LABEL"; [ "$_kblab" = "ok" ] && _kblab="valid"
-say "  keybox               : ${ST_VERDICT} — ${_kblab} (${ST_KEYBOX_DAYS}d left)"
+say "  keybox               : ${ST_VERDICT} — ${_kblab} (${ST_KEYBOX_DAYS:-0}d left)"
 _engstate2="not running"
 [ "${ST_ENGINE_RUN:-0}" = "1" ] && _engstate2="running"
 [ "${ST_ENGINE_RUN:-0}" = "2" ] && _engstate2="injected into keystore2"

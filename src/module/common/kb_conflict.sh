@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — conflict shield.
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # KeyBox is all-in-one: it bundles TEESimulator-RS (keystore attestation) and a
 # PlayIntegrityFork build (build/property spoof). Any *other* module that hooks

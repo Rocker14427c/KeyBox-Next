@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — installer (Magisk / KernelSU / APatch compatible).
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # All-in-one install: KeyBox bundles TEESimulator-RS (keystore attestation
 # engine) and a PlayIntegrityFork build (fingerprint hook). No external module
@@ -17,7 +17,7 @@ ui_print "  █████╔╝ █████╗   ╚████╔╝ █
 ui_print "  ██╔═██╗ ██╔══╝    ╚██╔╝  ██╔══██╗██║   ██║ ██╔██╗ "
 ui_print "  ██║  ██╗███████╗   ██║   ██████╔╝╚██████╔╝██╔╝ ██╗"
 ui_print "  ╚═╝  ╚═╝╚══════╝   ╚═╝   ╚═════╝  ╚═════╝ ╚═╝  ╚═╝"
-ui_print "        KeyBox v0.2.0  by Rocker14427c 😋"
+ui_print "        KeyBox-Next v0.2.1  by Rocker14427c 😋"
 ui_print "        all-in-one: TEE attestation + fingerprint"
 ui_print " "
 
@@ -134,17 +134,16 @@ else
     ui_print "✔ Zygisk provider present"
 fi
 
-# --- initial indicator (local checks only, never a placeholder) ---------------
-(
-    KB_MOD="$MODPATH"; KB_ROOT=/data/adb; KB_DATA=/data/adb/keybox
-    . "$MODPATH/common/kb_lib.sh"    2>/dev/null || exit 0
-    . "$MODPATH/common/kb_sources.sh" 2>/dev/null || exit 0
-    . "$MODPATH/common/kb_eval.sh"   2>/dev/null || exit 0
-    . "$MODPATH/common/kb_engine.sh" 2>/dev/null || exit 0
-    . "$MODPATH/common/kb_pif.sh"    2>/dev/null || exit 0
-    kb_status_eval  2>/dev/null || exit 0
-    kb_status_write_desc 2>/dev/null
-) >/dev/null 2>&1
+# --- initial indicator: waiting for reboot --------------------------------------
+# Nothing is evaluated at install time: the engine only starts after a reboot,
+# so any "result" now would be fiction. The description says so until the
+# first boot check replaces it with the real dots.
+_prop="$MODPATH/module.prop"
+if [ -f "$_prop" ]; then
+    awk '!done && /^description=/ { print "description=Status:- ⏳ waiting for reboot"; done=1; next } { print }' \
+        "$_prop" > "$_prop.tmp" 2>/dev/null && mv -f "$_prop.tmp" "$_prop" 2>/dev/null
+    chmod 644 "$_prop" 2>/dev/null
+fi
 
 ui_print " "
 ui_print "  After reboot:"
@@ -152,6 +151,6 @@ ui_print "   • tap Action once to fetch the best keybox + fingerprint now,"
 ui_print "   • or open the WebUI to tune intervals, sources and toggles."
 ui_print "  The module works fully automatically after the first boot."
 ui_print " "
-ui_print "  Status dots: 🟢 pass · 🔴 fail   (basic · device · strong)"
+ui_print "  The description shows three dots — 🟢 pass · 🔴 fail (basic · device · strong)."
 ui_print " "
 exit 0

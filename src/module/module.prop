@@ -1,7 +1,7 @@
 id=keybox
-name=KeyBox
-version=v0.2.0
-versionCode=200
+name=KeyBox-Next 🍭
+version=v0.2.1
+versionCode=201
 author=Rocker14427c 😋
-description=KeyBox — real integrity check + working keybox auto-update
-updateJson=
+description=Status:- ⏳ waiting for reboot
+updateJson=https://raw.githubusercontent.com/Rocker14427c/KeyBox-Next/main/update.json

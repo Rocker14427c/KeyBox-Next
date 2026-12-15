@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>KeyBox</title>
+<title>KeyBox-Next 🍭</title>
 <meta name="color-scheme" content="dark light">
 <script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
@@ -201,13 +201,13 @@ pre.log{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:1
 <body>
 <div class="app" id="app">
   <div class="bar" id="bar">
-    <div class="t">KeyBox</div>
+    <div class="t">KeyBox-Next 🍭</div>
     <button class="ib" id="refBtn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/></svg></button>
     <button class="ib" id="themeBtn" aria-label="Theme"><svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></svg></button>
   </div>
 
   <div class="hero">
-    <h1>KeyBox</h1>
+    <h1>KeyBox-Next 🍭</h1>
     <p class="sub"><span class="dot" id="heroDot"></span><span id="heroState">Checking…</span></p>
   </div>
 
@@ -301,7 +301,7 @@ pre.log{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:1
       </div>
       <div class="note" id="evNote"></div></div>
 
-      <div class="note" style="text-align:center;padding-top:14px">KeyBox v0.2.0 · by Rocker14427c 😋</div>
+      <div class="note" style="text-align:center;padding-top:14px">KeyBox-Next v0.2.1 · by Rocker14427c 😋</div>
     </section>
 
     <!-- ======================= SOURCES PAGE ======================= -->
@@ -457,8 +457,9 @@ function renderStatus(s){
   q("#evNote").textContent = s.note ? ("Note: "+s.note) : "Each dot is backed by the evidence above: certificate parsing + chain signature verification (real crypto), Google's revocation list, root pinning, engine state and patch level. Verdicts reflect what can be verified on-device — confirm STRONG with a Play Integrity checker app.";
 }
 
-function refreshStatus(){
-  return ui("status").then(function(r){
+function refreshStatus(fresh){
+  var a = (fresh===true) ? "status fresh" : "status";
+  return ui(a).then(function(r){
     if(r.errno!==0 && !r.stdout){ mockStatus(); return; }
     try{ renderStatus(JSON.parse(String(r.stdout).trim())); }catch(e){ /* ignore parse error */ }
   });
@@ -536,22 +537,24 @@ q("#updRow").addEventListener("click",function(){
     var tries=0;
     var iv=setInterval(function(){
       tries++;
-      ui("status").then(function(r){
-        var s=null; try{ s=JSON.parse(String(r.stdout).trim()); }catch(e){}
-        var done = s && (s.verdict==="ok" && s.days_left>=1);
-        if(done || tries>=25){
+      ui("upd").then(function(r){
+        var running = String(r.stdout||"").trim()==="1";
+        if(!running || tries>=60){
           clearInterval(iv); updBusy=false;
           pill.textContent="Run"; pill.className="pill solid";
-          if(s){ renderStatus(s); toast(done ? ("Keybox valid · "+s.days_left+" d left") : "No valid keybox found right now",3200); }
-          else toast("Update finished",2200);
+          refreshStatus(true).then(function(){
+            var s=S;
+            if(s && s.verdict==="ok" && s.days_left>=1) toast("Keybox valid · "+s.days_left+" d left",3200);
+            else toast("No valid keybox found right now",3200);
+          });
         }
       });
-    },2500);
+    },1500);
   });
 });
 q("#chkRow").addEventListener("click",function(){
   toast("Re-checking…",1500);
-  ui("check").then(function(){ refreshStatus(); toast("Checked"); });
+  ui("check").then(function(){ refreshStatus(); toast("Checked",1500); });
 });
 q("#bkpRow").addEventListener("click",function(){
   ui("backup").then(function(r){
@@ -569,19 +572,19 @@ q("#pifRow").addEventListener("click",function(){
     var tries=0;
     var iv=setInterval(function(){
       tries++;
-      ui("pif-status").then(function(r){
-        var p=null; try{ p=JSON.parse(String(r.stdout).trim()); }catch(e){}
-        var done = p && p.ok==1 && p.days>=2;
-        if(done || tries>=25){
+      ui("upd").then(function(r){
+        var running = String(r.stdout||"").trim()==="1";
+        if(!running || tries>=60){
           clearInterval(iv); updBusy=false;
           pill.textContent="Run"; pill.className="pill solid";
-          refreshStatus().then(function(){
-            if(p) toast(done ? ("Fingerprint "+(p.device||"")+" · "+p.days+" d left") : "No valid fingerprint found right now",3200);
-            else toast("Fingerprint update finished",2200);
+          refreshStatus(true).then(function(){
+            var s=S;
+            if(s && s.pif==1) toast("Fingerprint "+(s.pif_device||"")+" · "+s.pif_days+" d left",3200);
+            else toast("No valid fingerprint found right now",3200);
           });
         }
       });
-    },2500);
+    },1500);
   });
 });
 q("#pifBkpRow").addEventListener("click",function(){
@@ -591,7 +594,7 @@ q("#pifBkpRow").addEventListener("click",function(){
     else toast("No fingerprint backup yet");
   });
 });
-q("#refBtn").addEventListener("click",function(){ refreshStatus().then(function(){ toast("Refreshed",1200); }); });
+q("#refBtn").addEventListener("click",function(){ refreshStatus(true).then(function(){ toast("Refreshed",1200); }); });
 
 /* ---------- sources ---------- */
 var SRC=[];

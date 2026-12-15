@@ -33,7 +33,8 @@ kb_eval_xml() {
     _work="$KB_TMP/eval.$$.xml"
     # strip HTML comments (YuriKey embeds them inside PEM blocks)
     sed 's/<!--[^>]*-->//g' "$_f" > "$_work" 2>/dev/null || cp -f "$_f" "$_work"
-    if ! grep -q "AndroidAttestation\|<Keybox" "$_work" 2>/dev/null; then
+    # grep -E: toybox grep has no GNU BRE "\|" alternation (would match nothing)
+    if ! grep -qE "AndroidAttestation|<Keybox" "$_work" 2>/dev/null; then
         rm -f "$_work"; echo "verdict=invalid"; echo "label=not a keybox"; return 1
     fi
 
@@ -174,6 +175,33 @@ kb_eval_xml() {
     echo "fallback=$_k_fallback"
     echo "alg=$_k_alg"
     [ "$_verdict" = "ok" ]
+}
+
+# Cached variant of kb_eval_xml for status snapshots. Same inputs (keybox bytes,
+# revocation list, root pins) → same result, so the WebUI / status path does not
+# spawn app_process on every hit. The repair path keeps using kb_eval_xml live.
+kb_eval_cached() {
+    _cf="$1"
+    [ -s "$_cf" ] || { kb_eval_xml "$_cf"; return $?; }
+    # cache key = everything kb_eval_xml depends on: the keybox bytes (size +
+    # mtime), the revocation list and root pins, the verifier dex and the
+    # evaluator script itself. Any change → live re-evaluation.
+    _cm=$(stat -c %Y "$_cf" 2>/dev/null)
+    case "$_cm" in ''|*[!0-9]*) kb_eval_xml "$_cf"; return $? ;; esac
+    _sig="$(wc -c < "$_cf" 2>/dev/null | tr -d ' '):$_cm:$(stat -c %Y "$KB_CACHE/crl.json" 2>/dev/null):$(stat -c %Y "$KB_CACHE/root_pins" 2>/dev/null):$(stat -c %Y "$KB_MOD/bin/verify.dex" 2>/dev/null):$(stat -c %Y "$KB_MOD/common/kb_eval.sh" 2>/dev/null):${KB_APP_PROCESS:-/system/bin/app_process}"
+    _sf="$KB_CACHE/eval.sig"; _of="$KB_CACHE/eval.out"
+    if [ -s "$_sf" ] && [ -s "$_of" ] && [ "$(cat "$_sf" 2>/dev/null)" = "$_sig" ]; then
+        cat "$_of" 2>/dev/null
+        case "$(sed -n 's/^verdict=//p' "$_of" 2>/dev/null | head -1)" in ok) return 0 ;; esac
+        return 1
+    fi
+    _cev=$(kb_eval_xml "$_cf" 2>/dev/null)
+    printf '%s\n' "$_cev" > "$_of.tmp" 2>/dev/null && mv -f "$_of.tmp" "$_of" 2>/dev/null
+    printf '%s' "$_sig" > "$_sf" 2>/dev/null
+    chmod 600 "$_sf" "$_of" 2>/dev/null
+    printf '%s\n' "$_cev"
+    case "$_cev" in *"verdict=ok"*) return 0 ;; esac
+    return 1
 }
 
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — uninstall housekeeping.
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # Stops the bundled engine, re-enables any modules the conflict shield
 # disabled, restores the pristine module.prop description, and leaves the
@@ -44,7 +44,7 @@ done
 # restore the pristine description (no dots, no stale state)
 _prop="$MODDIR/module.prop"
 if [ -f "$_prop" ]; then
-    awk -v new="description=KeyBox — real integrity check + working keybox auto-update" '
+    awk -v new="description=Status:- ⏳ waiting for reboot" '
         !done && /^description=/ { print new; done=1; next }
         { print }
     ' "$_prop" > "$_prop.tmp" 2>/dev/null && mv -f "$_prop.tmp" "$_prop" 2>/dev/null

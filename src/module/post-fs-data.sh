@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — post-fs-data (early boot, runs before most services).
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # Minimal: private data dir + config defaults + early seeding of the bundled
 # engine's config, plus the early "sensitive props" the bundled fingerprint

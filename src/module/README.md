@@ -1,13 +1,35 @@
-# KeyBox v0.2.0
+# KeyBox-Next 🍭 v0.2.1
 
 **Author:** Rocker14427c 😋
-**Description:** 🟢🟢🟢 — three dots: `basic` · `device` · `strong` (green = pass, red = fail)
+**Description:** `Status:- 🟢🟢🟢 🥳` — three dots: `basic` · `device` · `strong` (green = pass, red = fail; 🥳 shown only when all three pass). Right after install it reads `Status:- ⏳ waiting for reboot` until the first boot check.
 
 A KernelSU / APatch / Magisk module that keeps your Play Integrity passing —
 **all-in-one**: it bundles the attestation engine *and* the fingerprint hook, verifies
 both halves for real, and auto-repairs either one when it goes stale.
 
-## What's new in v0.2.0 — all-in-one
+## What's new in v0.2.1
+
+- **Fixed: on-device keybox evaluation.** Android's toybox `grep` has no GNU `\|`
+  alternation, so the BRE gates (`"AndroidAttestation\|<Keybox"`) silently matched
+  nothing on-device → every keybox reported *"not a keybox"* and every downloaded
+  source *"decode failed"*. All such gates now use `grep -E`.
+- **Fixed: bundled engine shown as "not running".** `app_process --nice-name`
+  wipes the process cmdline (ART re-writes the argv block), so the old
+  cmdline-based liveness check could never succeed. Liveness now reads
+  `/proc/<pid>/maps` for `tee_classes.dex` / the private `libcertgen.so`, falls
+  back to cwd, and the start path has a 30 s cooldown (no more duplicate launches
+  every watchdog tick).
+- **Instant WebUI.** `status` is answered from a cached snapshot in the same
+  script with nothing sourced (one `stat` + `cat`), evaluation results are cached
+  by input signature, `dumpsys` (GMS version) is cached for 12 h, and the heavy
+  libraries are only sourced by the commands that need them. Update polling uses a
+  cheap `upd` flag instead of re-evaluating the full status every 2.5 s.
+- **Module renamed to "KeyBox-Next 🍭"**, description now `Status:- ⏳ waiting for
+  reboot` on install and `Status:- 🟢🟢🟢` / `Status:- 🟢🟢🟢 🥳` afterwards.
+- **updateJson** — the root manager now shows updates straight from the repo
+  (`/update.json` → `dist/KeyBox-v0.2.1.zip`): install the new zip from there.
+
+## v0.2.0 — all-in-one
 
 - **Bundled attestation engine.** TEESimulator-RS (v6.0.1-307) ships inside the module,
   byte-patched to read its config from KeyBox's own private directory
@@ -172,7 +194,7 @@ there, private to KeyBox (0700). The fingerprint config is
 ./tools/build.sh --refresh  # re-download upstream zips (sha256-verified)
 ```
 
-Output: `dist/KeyBox-v0.2.0.zip`. The build vendors two GPLv3 upstreams pinned in
+Output: `dist/KeyBox-v0.2.1.zip`. The build vendors two GPLv3 upstreams pinned in
 `tools/upstream.lock`:
 
 - Enginex0/TEESimulator-RS v6.0.1-307 (GPLv3)

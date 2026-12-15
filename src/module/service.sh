@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — service (boot + background).
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # All-in-one: starts the bundled TEESimulator-RS daemon (unless an external
 # engine is active), seeds its private config, and runs ONE battery-friendly

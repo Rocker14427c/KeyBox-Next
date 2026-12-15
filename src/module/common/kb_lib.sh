@@ -1,12 +1,12 @@
 #!/system/bin/sh
 # KeyBox — common library (POSIX sh / mksh / toybox / busybox)
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # Dependency-free: toybox/busybox applets + awk only. No curl/python/openssl
 # is required (curl is used when present, busybox wget otherwise).
 
-KB_VERSION="v0.2.0"
-KB_VERCODE="200"
+KB_VERSION="v0.2.1"
+KB_VERCODE="201"
 
 # --- paths (KB_ROOT override exists for the test harness) -------------------
 KB_ROOT="${KB_ROOT:-/data/adb}"
@@ -108,6 +108,10 @@ kb_state_set() { _kv_set "$KB_STATE" "$1" "$2"; }
 kb_cfg_defaults() {
     kb_mkdirs
     [ -f "$KB_CFG" ] || : > "$KB_CFG"
+    # fast path: a config that already carries the marker keys is complete —
+    # skip the per-key grep loop (kb_cfg_get falls back to defaults anyway)
+    _dn=$(grep -cE '^(interval|auto_update|use_bundled|auto_update_pif|src_pif_canary)=' "$KB_CFG" 2>/dev/null)
+    if [ "${_dn:-0}" = "5" ]; then return 0; fi
     for _dkv in \
         interval=10800 auto_update=1 custom_keybox=0 notify=0 \
         src_specter=1 src_takr=1 src_alwaysstrong=1 src_yurikey=1 src_integritybox=1 src_ddex=1 \
@@ -175,7 +179,9 @@ KB_STD="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 kb_is_xml() {
     [ -s "$1" ] || return 1
-    head -c 4096 "$1" 2>/dev/null | grep -q "AndroidAttestation\|<Keybox\|<Key " && return 0
+    # NOTE: grep -E — Android's toybox grep treats \| as a literal pipe (no GNU BRE
+    # alternation), so BRE alternations silently match nothing on-device.
+    head -c 4096 "$1" 2>/dev/null | grep -qE "AndroidAttestation|<Keybox|<Key " && return 0
     return 1
 }
 
@@ -255,12 +261,12 @@ kb_sha256() {
 }
 
 # --------------------------------------------------------- module.prop ------
-# Minimal: three dots (🟢 pass / 🔴 fail) + one-word label.
-kb_write_desc() { # dots [label]
-    _dots="$1"; _lab="$2"
+# Writes the description verbatim, e.g. "Status:- 🟢🟢🟢 🥳".
+kb_write_desc() { # full description text
+    _txt="$1"
     _prop="$KB_MOD/module.prop"
     [ -f "$_prop" ] || return 0
-    if [ -n "$_lab" ]; then _want="description=${_dots} ${_lab}"; else _want="description=${_dots}"; fi
+    _want="description=${_txt}"
     _have=$(grep -m1 '^description=' "$_prop" 2>/dev/null)
     [ "$_have" = "$_want" ] && return 0
     awk -v new="$_want" '

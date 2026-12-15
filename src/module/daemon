@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KeyBox — bundled TEESimulator-RS daemon launcher.
-# Author: Rocker14427c 😋   v0.2.0
+# Author: Rocker14427c 😋   v0.2.1
 #
 # Loads tee_classes.dex (the bundled TEESimulator-RS classes, byte-patched to
 # read its config from the KeyBox private dir) instead of classes.dex, which

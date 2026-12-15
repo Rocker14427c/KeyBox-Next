@@ -1,0 +1,7 @@
+{
+  "version": "v0.2.1",
+  "versionCode": 201,
+  "zipUrl": "https://raw.githubusercontent.com/Rocker14427c/KeyBox-Next/main/dist/KeyBox-v0.2.1.zip",
+  "changelog": "https://raw.githubusercontent.com/Rocker14427c/KeyBox-Next/main/README.md",
+  "description": "KeyBox-Next v0.2.1 — status fix (REAL keybox verification works on-device again), instant WebUI, stable bundled engine start, update notifications."
+}
