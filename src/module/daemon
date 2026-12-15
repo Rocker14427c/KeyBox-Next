@@ -1,0 +1,19 @@
+#!/system/bin/sh
+# KeyBox — bundled TEESimulator-RS daemon launcher.
+# Author: Rocker14427c 😋   v0.2.0
+#
+# Loads tee_classes.dex (the bundled TEESimulator-RS classes, byte-patched to
+# read its config from the KeyBox private dir) instead of classes.dex, which
+# belongs to the bundled PlayIntegrityFork. Same launch shape as upstream.
+
+MODDIR=$1
+if [ -f "$MODDIR/tee_classes.dex" ]; then
+    CLASSPATH="$MODDIR/tee_classes.dex"
+elif [ -f "$MODDIR/service.apk" ]; then
+    CLASSPATH="$MODDIR/service.apk"
+else
+    echo "Error: tee_classes.dex / service.apk not found in $MODDIR"
+    exit 1
+fi
+
+exec /system/bin/app_process -Djava.class.path="$CLASSPATH" "$MODDIR" --nice-name=TEESimulator org.matrix.TEESimulator.App

@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KeyBox</title>
+<meta name="color-scheme" content="dark light">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+/* KeyBox WebUI — same design language as AlwaysStrong (tokens, bar, hero,
+   grouped cards, switch, pill, bottom nav, toast). Fully self-contained. */
+:root{
+  --bg:#f2f3f5; --card:#fff; --field:#eceef2; --press:#00000008;
+  --ink:#141518; --sub:#777c85; --faint:#aab0b9; --line:#ebedf0;
+  --accent:#1b6ef3; --a-soft:#e8f1fe;
+  --good:#1aa65a; --good-soft:#e5f6ec; --danger:#e5484d; --danger-soft:#fdecec;
+  --warn:#b26a00; --warn-soft:#fff3df;
+  --track:#d3d7de; --thumb:#fff;
+  --nav:#fff; --sh:0 1px 1px rgba(16,18,22,.02),0 8px 22px rgba(16,18,22,.05);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#000; --card:#151618; --field:#232529; --press:#ffffff0a;
+  --ink:#f4f5f7; --sub:#8b909a; --faint:#585d66; --line:#242529;
+  --accent:#4f97ff; --a-soft:#14233b;
+  --good:#2ecb80; --good-soft:#0f2a1d; --danger:#ff6b6f; --danger-soft:#2c1516;
+  --warn:#f5b454; --warn-soft:#2a2010;
+  --track:#3a3d43; --thumb:#f4f5f7;
+  --nav:#0a0a0b; --sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.5);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#000; --card:#151618; --field:#232529; --press:#ffffff0a;
+  --ink:#f4f5f7; --sub:#8b909a; --faint:#585d66; --line:#242529;
+  --accent:#4f97ff; --a-soft:#14233b;
+  --good:#2ecb80; --good-soft:#0f2a1d; --danger:#ff6b6f; --danger-soft:#2c1516;
+  --warn:#f5b454; --warn-soft:#2a2010;
+  --track:#3a3d43; --thumb:#f4f5f7;
+  --nav:#0a0a0b; --sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.011em;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+.app{max-width:540px;margin:0 auto;min-height:100dvh;
+  padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+
+.bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:2px;height:54px;padding:0 8px 0 22px;
+  background:var(--bg);border-bottom:1px solid transparent;transition:border-color .25s;padding-top:env(safe-area-inset-top,0px);box-sizing:content-box}
+.bar.stuck{border-bottom-color:var(--line)}
+.bar .t{flex:1;min-width:0;font-weight:800;font-size:17px;letter-spacing:-.02em;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar.stuck .t{opacity:1;transform:none}
+.ib{width:40px;height:40px;border:0;background:transparent;color:var(--ink);border-radius:50%;display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:background .15s,transform .1s}
+.ib:active{background:var(--press);transform:scale(.9)}.ib svg{width:21px;height:21px}
+
+.hero{padding:18px 24px 4px}
+.hero h1{margin:0;font-size:29px;line-height:1.08;font-weight:800;letter-spacing:-.035em}
+.hero .sub{margin:8px 0 0;color:var(--sub);font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:8px}
+.hero .sub .dot{width:7px;height:7px;border-radius:50%;background:var(--good);position:relative;flex-shrink:0}
+.hero .sub .dot.bad{background:var(--danger)}
+.hero .sub .dot.mid{background:var(--warn)}
+.hero .sub .dot.ok::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--good);opacity:.5;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(1);opacity:.5}70%{transform:scale(3);opacity:0}100%{opacity:0}}
+
+.scroll{padding:6px 16px 120px}
+section[hidden]{display:none}
+.grp{animation:rise .36s cubic-bezier(.22,.68,.26,1)}
+.app:not(.ready) .grp{animation:none}
+.grp[hidden]{display:none}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.grp{animation:none}*{transition-duration:.01ms!important}.dot::after{animation:none}}
+.lbl{font-size:12.5px;font-weight:700;color:var(--accent);margin:22px 10px 9px}
+.grp:first-child .lbl{margin-top:12px}
+.card{background:var(--card);border-radius:24px;box-shadow:var(--sh);overflow:hidden}
+
+.statusbar{display:flex;align-items:center;gap:12px;padding:15px 18px;margin-bottom:6px}
+.statusbar .sk{width:36px;height:36px;border-radius:12px;background:var(--good-soft);color:var(--good);display:grid;place-items:center;flex-shrink:0}
+.statusbar .sk.bad{background:var(--danger-soft);color:var(--danger)}
+.statusbar .sk.mid{background:var(--warn-soft);color:var(--warn)}
+.statusbar .sk svg{width:20px;height:20px}
+.statusbar .lab{font-size:15px;font-weight:600;min-width:0}
+.statusbar .lab small{display:block;font-size:12px;color:var(--sub);font-weight:500;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statusbar .sp{flex:1}
+.checks{display:flex;gap:6px;flex-shrink:0}
+.checks svg{width:28px;height:28px;display:block}
+.vico.pass{color:#3dc912}
+.vico.fail{color:var(--danger)}
+.ck{position:relative}
+.ck .cl{position:absolute;left:50%;top:102%;transform:translateX(-50%);font-size:8.5px;font-weight:800;letter-spacing:.04em;color:var(--faint);text-transform:uppercase}
+
+.row{display:flex;align-items:center;gap:14px;padding:12px 18px;min-height:38px;position:relative;transition:background .16s,opacity .32s ease}
+.row[hidden]{display:none}
+.row+.row::before{content:"";position:absolute;left:62px;right:0;top:0;height:1px;background:var(--line)}
+.tap{cursor:pointer}.tap:active{background:var(--press)}
+.ic{width:34px;height:34px;border-radius:11px;color:#fff;display:grid;place-items:center;flex-shrink:0;box-shadow:0 2px 5px rgba(16,18,22,.15)}
+.ic svg{width:19px;height:19px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.14))}
+.ic.blue{background:linear-gradient(150deg,#4a9bff,#0a6cf0)}
+.ic.green{background:linear-gradient(150deg,#3ad767,#15b449)}
+.ic.orange{background:linear-gradient(150deg,#ffb341,#fb8a0b)}
+.ic.teal{background:linear-gradient(150deg,#39d3d3,#0fa7aa)}
+.ic.indigo{background:linear-gradient(150deg,#7a78ff,#4a44e4)}
+.ic.purple{background:linear-gradient(150deg,#c874f6,#a233e6)}
+.ic.red{background:linear-gradient(150deg,#ff7a70,#ef3a34)}
+.ic.slate{background:linear-gradient(150deg,#a2a8b3,#717884)}
+.txt{flex:1;min-width:0}
+.h{font-size:15px;font-weight:600;line-height:1.3}
+.s{font-size:12.5px;color:var(--sub);margin-top:2px;font-weight:500;line-height:1.35}
+.val{color:var(--sub);font-size:14px;font-weight:600;flex-shrink:0;font-variant-numeric:tabular-nums}
+.chev{color:var(--faint);flex-shrink:0;display:grid;place-items:center}.chev svg{width:20px;height:20px}
+
+.sw{position:relative;width:48px;height:29px;flex-shrink:0}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sl{position:absolute;inset:0;background:var(--track);border-radius:999px;cursor:pointer;transition:background .25s cubic-bezier(.3,.7,.3,1)}
+.sl::before{content:"";position:absolute;width:25px;height:25px;border-radius:50%;background:var(--thumb);top:2px;left:2px;box-shadow:0 1px 4px rgba(0,0,0,.28);transition:transform .27s cubic-bezier(.34,1.5,.6,1)}
+.sw input:checked+.sl{background:var(--accent)}
+.sw input:checked+.sl::before{transform:translateX(19px)}
+.sw input:disabled+.sl{opacity:.45}
+
+.pill{border:0;background:var(--a-soft);color:var(--accent);font:inherit;font-weight:700;font-size:12.5px;padding:8px 16px;border-radius:999px;cursor:pointer;flex-shrink:0;transition:transform .12s}
+.pill:active{transform:scale(.95)}.pill.solid{background:var(--accent);color:#fff}
+.pill.ok{background:var(--good-soft);color:var(--good)}
+.pill.busy{background:var(--warn-soft);color:var(--warn)}
+
+.note{font-size:12px;color:var(--sub);padding:3px 20px 14px;line-height:1.45}
+.badge{font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:999px;background:var(--good-soft);color:var(--good);flex-shrink:0}
+.badge.bad{background:var(--danger-soft);color:var(--danger)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:40;width:100%;max-width:540px;background:var(--nav);box-shadow:0 -1px 0 var(--line),0 -10px 24px rgba(16,18,22,.05);display:flex;justify-content:center;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.nav .in{display:flex;width:100%;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.tab{flex:1;max-width:260px;border:0;background:transparent;color:var(--sub);cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0}
+.tab .pic{position:relative;display:grid;place-items:center;width:60px;height:30px;border-radius:999px;transition:background .22s,transform .12s}
+.tab:active .pic{transform:scale(.88)}
+.tab svg{width:23px;height:23px}.tab .lb{font-size:11px;font-weight:600}
+.tab.on{color:var(--accent)}.tab.on .pic{background:var(--a-soft)}
+
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(14px);background:var(--ink);color:var(--card);font-size:13px;font-weight:600;padding:11px 19px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;z-index:90;max-width:84%;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+/* dialogs (interval picker) */
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;
+  padding-top:max(20px,env(safe-area-inset-top,0px));padding-bottom:max(20px,env(safe-area-inset-bottom,0px));
+  background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .2s}
+.modal.show{opacity:1;pointer-events:auto}
+.dialog{width:100%;max-width:440px;max-height:84vh;background:var(--card);border-radius:28px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.38);transform:scale(.93);opacity:0;
+  transition:transform .24s cubic-bezier(.3,.8,.3,1),opacity .2s}
+.modal.show .dialog{transform:none;opacity:1}
+.dhead{display:flex;align-items:center;gap:2px;padding:16px 8px 12px 22px;position:relative;flex-shrink:0}
+.dhead .dt{flex:1;min-width:0;font-size:20px;font-weight:800;letter-spacing:-.025em}
+.dbody{overflow-y:auto;padding:0 18px 20px}
+.srow{display:flex;align-items:center;gap:14px;padding:13px 4px;border-top:1px solid var(--line)}
+.srow:first-of-type{border-top:0}
+.srow .nm{flex:1;font-size:15px;font-weight:600}
+.sd{margin:0 4px 8px;color:var(--sub);font-size:13.5px;font-weight:500;line-height:1.4}
+.inp{background:var(--field);border:1.5px solid transparent;color:var(--ink);font:inherit;font-weight:600;font-size:14px;border-radius:12px;padding:9px 13px;width:120px;text-align:center;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s}
+.inp:focus{outline:0;border-color:var(--accent);background:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 4px 4px}
+.chip{border:0;background:var(--field);color:var(--ink);font:inherit;font-weight:600;font-size:13px;padding:9px 14px;border-radius:999px;cursor:pointer;transition:transform .12s,background .15s}
+.chip:active{transform:scale(.95)}
+.chip.on{background:var(--accent);color:#fff}
+
+pre.log{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:16px 18px;margin:0;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;
+  max-height:60vh;overflow-y:auto;color:var(--ink);-webkit-user-select:text;user-select:text}
+.kv{display:flex;gap:10px;padding:10px 18px;position:relative;align-items:flex-start}
+.kv+.kv::before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;background:var(--line)}
+.kv .k{font-size:13px;color:var(--sub);font-weight:600;flex:0 0 44%}
+.kv .v{font-size:13px;font-weight:600;flex:1;min-width:0;word-break:break-all;text-align:right}
+.ok{color:var(--good)}.bad{color:var(--danger)}.mid{color:var(--warn)}
+
+@media (max-width:380px){.hero h1{font-size:26px}.inp{width:100px}}
+@media (min-width:700px){
+  .app{max-width:640px}.nav{max-width:640px}
+  .hero{padding:28px 30px 6px}.hero h1{font-size:36px}.hero .sub{font-size:15.5px}
+  .scroll{padding:8px 22px 132px}.lbl{font-size:14px;margin:26px 12px 11px}
+  .card{border-radius:30px}
+  .row{padding:16px 24px;gap:17px;min-height:46px}.row+.row::before{left:82px}
+  .h{font-size:16.5px}.s{font-size:13.5px}.val{font-size:15px}
+  .ic{width:42px;height:42px;border-radius:13px}.ic svg{width:23px;height:23px}
+  .statusbar{padding:19px 24px}.statusbar .sk{width:42px;height:42px}.statusbar .sk svg{width:23px;height:23px}
+  .statusbar .lab{font-size:16.5px}.statusbar .lab small{font-size:13px}
+  .checks svg{width:32px;height:32px}
+  .sw{width:56px;height:33px}.sl::before{width:29px;height:29px}.sw input:checked+.sl::before{transform:translateX(23px)}
+  .nav{padding:11px 0 calc(11px + env(safe-area-inset-bottom,0px))}
+  .tab svg{width:26px;height:26px}.tab .pic{width:74px;height:35px}.tab .lb{font-size:12px}
+  .dialog{max-width:560px}.dhead .dt{font-size:22px}
+  pre.log{font-size:12.5px}.kv .k{font-size:14px}.kv .v{font-size:14px}
+}
+@media (min-width:1040px){.app,.nav{max-width:720px}.hero h1{font-size:40px}}
+@media (min-width:820px){
+  body{background:#d2d5db}
+  .app{background:var(--bg);box-shadow:0 0 0 1px var(--line),0 24px 70px rgba(16,18,22,.22)}
+}
+@media (min-width:820px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background:#0b0b0c}}
+@media (min-width:820px){:root[data-theme="dark"] body{background:#0b0b0c}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="bar" id="bar">
+    <div class="t">KeyBox</div>
+    <button class="ib" id="refBtn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/></svg></button>
+    <button class="ib" id="themeBtn" aria-label="Theme"><svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></svg></button>
+  </div>
+
+  <div class="hero">
+    <h1>KeyBox</h1>
+    <p class="sub"><span class="dot" id="heroDot"></span><span id="heroState">Checking…</span></p>
+  </div>
+
+  <div class="scroll">
+
+    <!-- ======================= STATUS PAGE ======================= -->
+    <section id="pgMain">
+      <div class="grp"><div class="card statusbar">
+        <span class="sk" id="stIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m17 6 2 2"/><path d="m14.5 8.5 2 2"/></svg></span>
+        <span class="lab"><span id="stTitle">Integrity estimate</span><small id="stSub">reading status…</small></span>
+        <span class="sp"></span>
+        <span class="checks" id="stChecks"></span>
+      </div></div>
+
+      <div class="grp"><div class="lbl">Automatic</div><div class="card">
+        <div class="row">
+          <div class="ic teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m17 6 2 2"/><path d="m14.5 8.5 2 2"/></svg></div>
+          <div class="txt"><div class="h">Auto update</div><div class="s">Replace revoked / expiring keybox automatically</div></div>
+          <label class="sw"><input type="checkbox" id="swAuto"><span class="sl"></span></label>
+        </div>
+        <div class="row tap" id="intRow">
+          <div class="ic indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          <div class="txt"><div class="h">Check every</div><div class="s">Keybox is re-verified on this schedule</div></div>
+          <span class="val" id="intVal">3 h</span>
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+        <div class="row">
+          <div class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></div>
+          <div class="txt"><div class="h">Status notification</div><div class="s">Notify when the integrity level changes</div></div>
+          <label class="sw"><input type="checkbox" id="swNotify"><span class="sl"></span></label>
+        </div>
+      </div></div>
+
+      <div class="grp"><div class="lbl">Keybox</div><div class="card">
+        <div class="row">
+          <div class="ic orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+          <div class="txt"><div class="h">Custom keybox</div><div class="s">Keep my own keybox — never auto-replace</div></div>
+          <label class="sw"><input type="checkbox" id="swCustom"><span class="sl"></span></label>
+        </div>
+        <div class="row tap" id="updRow">
+          <div class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg></div>
+          <div class="txt"><div class="h">Update keybox now</div><div class="s">Search every enabled source and install the best valid one</div></div>
+          <span class="pill solid" id="updPill">Run</span>
+        </div>
+        <div class="row tap" id="chkRow">
+          <div class="ic slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <div class="txt"><div class="h">Re-check now</div><div class="s">Verify the current keybox locally (fast, no network)</div></div>
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+        <div class="row tap" id="bkpRow">
+          <div class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+          <div class="txt"><div class="h">Restore last backup</div><div class="s" id="bkpSub">no backup yet</div></div>
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div></div>
+
+      <div class="grp"><div class="lbl">Fingerprint</div><div class="card">
+        <div class="row">
+          <div class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c1.7 0 3 1.3 3 3 0 1.5-.5 3-1.5 4.5"/><path d="M8.5 13.2c.3-2 1.8-3.7 3.5-3.7 2.4 0 4.3 1.9 4.3 4.5 0 1.8-.4 3.5-1.2 5"/><path d="M5.3 12.3C5.7 9 8.5 6.7 12 6.7c1.5 0 2.9.4 4 1.2"/><path d="M4.2 16.5c.4-1.3.6-2.7.6-4"/></svg></div>
+          <div class="txt"><div class="h">Custom fingerprint</div><div class="s">Keep my own custom.pif.prop — never auto-replace</div></div>
+          <label class="sw"><input type="checkbox" id="swCustomPif"><span class="sl"></span></label>
+        </div>
+        <div class="row tap" id="pifRow">
+          <div class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg></div>
+          <div class="txt"><div class="h">Update fingerprint now</div><div class="s" id="pifSub">Search enabled sources and install the best passing one</div></div>
+          <span class="pill solid" id="pifPill">Run</span>
+        </div>
+        <div class="row tap" id="pifBkpRow">
+          <div class="ic slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+          <div class="txt"><div class="h">Restore last fingerprint</div><div class="s" id="pifBkpSub">no backup yet</div></div>
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div></div>
+
+      <div class="grp"><div class="lbl">Evidence</div><div class="card" id="evCard">
+        <div class="kv"><span class="k">Keybox verdict</span><span class="v" id="evVerdict">…</span></div>
+        <div class="kv"><span class="k">Leaf serial</span><span class="v" id="evSerial">…</span></div>
+        <div class="kv"><span class="k">Expires in</span><span class="v" id="evDays">…</span></div>
+        <div class="kv"><span class="k">Certificate chain</span><span class="v" id="evChain">…</span></div>
+        <div class="kv"><span class="k">Chain signature</span><span class="v" id="evSig">…</span></div>
+        <div class="kv"><span class="k">Key ↔ cert match</span><span class="v" id="evKm">…</span></div>
+        <div class="kv"><span class="k">Google root trust</span><span class="v" id="evRoot">…</span></div>
+        <div class="kv"><span class="k">Attestation engine</span><span class="v" id="evEng">…</span></div>
+        <div class="kv"><span class="k">Play Integrity Fix</span><span class="v" id="evPif">…</span></div>
+        <div class="kv"><span class="k">Fingerprint</span><span class="v" id="evPifDev">…</span></div>
+        <div class="kv"><span class="k">Fingerprint expiry</span><span class="v" id="evPifDays">…</span></div>
+        <div class="kv"><span class="k">Zygisk host</span><span class="v" id="evZyg">…</span></div>
+        <div class="kv"><span class="k">Security patch</span><span class="v" id="evPatch">…</span></div>
+        <div class="kv"><span class="k">TEE patch level</span><span class="v" id="evPatchTee">…</span></div>
+        <div class="kv"><span class="k">GMS version</span><span class="v" id="evGms">…</span></div>
+      </div>
+      <div class="note" id="evNote"></div></div>
+
+      <div class="note" style="text-align:center;padding-top:14px">KeyBox v0.2.0 · by Rocker14427c 😋</div>
+    </section>
+
+    <!-- ======================= SOURCES PAGE ======================= -->
+    <section id="pgSrc" hidden>
+      <div class="note" style="padding:14px 20px 0">Every enabled source is tried and verified (chain, signature, Google revocation list, expiry). The best valid keybox wins — a source toggle only removes it from the search.</div>
+      <div class="grp"><div class="lbl">Keybox sources</div><div class="card" id="srcCard"></div></div>
+      <div class="note" style="padding:14px 20px 0">Fingerprint sources supply PlayIntegrityFix configs. Each candidate is validated (field shape, expiry estimate, security patch) and scored — a fresh, known-passing print wins. Newer phone models need an RKP keybox, so they are discounted unless nothing else is valid.</div>
+      <div class="grp"><div class="lbl">Fingerprint sources</div><div class="card" id="pifSrcCard"></div></div>
+      <div class="note" style="text-align:center;padding-top:14px">Sources are checked in order: TAKR → Specter catalog → AlwaysStrong → YuriKey → Integrity-Box → ddex</div>
+    </section>
+
+    <!-- ======================= LOG PAGE ======================= -->
+    <section id="pgLog" hidden>
+      <div class="grp"><div class="lbl">Activity</div><pre class="log" id="logBox">loading…</pre></div>
+      <div class="grp"><div class="card">
+        <div class="row tap" id="logRow">
+          <div class="ic slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg></div>
+          <div class="txt"><div class="h">Refresh log</div><div class="s">Last 100 lines of /data/adb/keybox/logs/keybox.log</div></div>
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div></div>
+    </section>
+  </div>
+
+  <div class="nav"><div class="in">
+    <button class="tab on" data-pg="pgMain"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="m9 12 2 2 5-5"/></svg></span><span class="lb">Status</span></button>
+    <button class="tab" data-pg="pgSrc"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><span class="lb">Sources</span></button>
+    <button class="tab" data-pg="pgLog"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg></span><span class="lb">Log</span></button>
+  </div></div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- interval dialog -->
+<div class="modal" id="intModal" hidden>
+  <div class="dialog">
+    <div class="dhead"><div class="dt">Check every</div><button class="ib" id="intClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="sd">How often KeyBox re-verifies the keybox. The daemon only does the full network check on this schedule — between checks it costs nothing.</p>
+      <div class="chips" id="intChips"></div>
+      <div class="srow"><span class="nm">Custom (minutes)</span><input class="inp" id="intInp" inputmode="numeric" placeholder="180"><button class="pill solid" id="intSave">Save</button></div>
+      <p class="sd" style="margin-top:10px">Range 15 – 1440 minutes. Expiring keyboxes are re-checked hourly regardless.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var UI="/data/adb/modules/keybox/ui.sh";
+var MOD="/data/adb/modules/keybox";
+var VALID_KEYS={auto_update:1,custom_keybox:1,notify:1,src_takr:1,src_specter:1,src_alwaysstrong:1,src_yurikey:1,src_integritybox:1,src_ddex:1,auto_update_pif:1,custom_pif:1,src_pif_canary:1,src_pif_meow:1,conflicts:1};
+
+try{ var _app=document.getElementById("app"); requestAnimationFrame(function(){ _app.classList.add("ready"); }); }catch(e){}
+function q(s,r){ return (r||document).querySelector(s); }
+function qa(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+function shq(s){ return "'"+String(s).replace(/'/g,"'\\''")+"'"; }
+
+/* ---------- root bridge: KernelSU / APatch / Magisk WebUI ---------- */
+function ksuExec(cmd){
+  return new Promise(function(resolve){
+    if(typeof ksu==="undefined"||!ksu.exec){ resolve({errno:-1,stdout:"",stderr:"no bridge"}); return; }
+    var cb="__cb"+Date.now()+Math.floor(Math.random()*1e6);
+    window[cb]=function(errno,stdout,stderr){ delete window[cb]; resolve({errno:errno,stdout:stdout||"",stderr:stderr||""}); };
+    try{ ksu.exec(cmd,"{}",cb); }catch(e){ delete window[cb]; resolve({errno:-1,stdout:"",stderr:String(e)}); }
+  });
+}
+function ui(args){ return ksuExec("sh "+shq(UI)+" "+args); }
+function hasBridge(){ return typeof ksu!=="undefined" && !!ksu.exec; }
+
+var toastEl=q("#toast"),tt;
+function toast(m,ms){ if(!toastEl) return; toastEl.textContent=m; toastEl.classList.add("show"); clearTimeout(tt); tt=setTimeout(function(){ toastEl.classList.remove("show"); }, ms||2200); }
+
+/* ---------- theme ---------- */
+var sun='<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/>';
+var moon='<path d="M20.5 14.2A8.6 8.6 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>';
+function curTheme(){
+  var t=document.documentElement.getAttribute("data-theme");
+  if(t) return t;
+  try{ return window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; }catch(e){ return "light"; }
+}
+function paintTheme(){ q("#themeIcon").innerHTML = curTheme()==="dark" ? sun : moon; }
+q("#themeBtn").addEventListener("click",function(){
+  var n=curTheme()==="dark"?"light":"dark";
+  document.documentElement.setAttribute("data-theme",n);
+  try{ localStorage.setItem("theme",n); }catch(e){}
+  paintTheme();
+});
+paintTheme();
+
+/* ---------- sticky bar ---------- */
+var bar=q("#bar");
+window.addEventListener("scroll",function(){ bar.classList.toggle("stuck",window.scrollY>24); },{passive:true});
+
+/* ---------- bottom nav ---------- */
+qa(".tab").forEach(function(t){
+  t.addEventListener("click",function(){
+    qa(".tab").forEach(function(x){ x.classList.remove("on"); });
+    t.classList.add("on");
+    var id=t.getAttribute("data-pg");
+    qa(".scroll section").forEach(function(s){ s.hidden = s.id!==id; });
+    window.scrollTo(0,0);
+    if(id==="pgLog") loadLog();
+  });
+});
+
+/* ---------- status render ---------- */
+var CHECK_SVG='<svg viewBox="0 0 48 48" fill="currentColor"><path fill-rule="evenodd" d="M21.05,33.1 L35.2,18.95l-2.3,-2.25 -11.85,11.85 -6,-6 -2.25,2.25ZM24,44q-4.1,0 -7.75,-1.575 -3.65,-1.575 -6.375,-4.3 -2.725,-2.725 -4.3,-6.375Q4,28.1 4,24q0,-4.15 1.575,-7.8 1.575,-3.65 4.3,-6.35 2.725,-2.7 6.375,-4.275Q19.9,4 24,4q4.15,0 7.8,1.575 3.65,1.575 6.35,4.275 2.7,2.7 4.275,6.35Q44,19.85 44,24q0,4.1 -1.575,7.75 -1.575,3.65 -4.275,6.375t-6.35,4.3Q28.15,44 24,44Z"/></svg>';
+var FAIL_SVG='<svg viewBox="0 0 48 48" fill="currentColor"><path fill-rule="evenodd" d="M16.9,15 24,22.1 31.1,15l1.9,1.9L25.9,24l7.1,7.1-1.9,1.9L24,25.9 16.9,33l-1.9-1.9L22.1,24 15,16.9ZM24,44q-4.1,0 -7.75,-1.575 -3.65,-1.575 -6.375,-4.3 -2.725,-2.725 -4.3,-6.375Q4,28.1 4,24q0,-4.15 1.575,-7.8 1.575,-3.65 4.3,-6.35 2.725,-2.7 6.375,-4.275Q19.9,4 24,4q4.15,0 7.8,1.575 3.65,1.575 6.35,4.275 2.7,2.7 4.275,6.35Q44,19.85 44,24q0,4.1 -1.575,7.75 -1.575,3.65 -4.275,6.375t-6.35,4.3Q28.15,44 24,44Z"/></svg>';
+
+var S=null; // last status json
+function pillClass(v){ return v ? "ok" : "bad"; }
+function setKV(id,txt,cls){ var el=q(id); if(!el) return; el.textContent=txt; el.className="v"+(cls?" "+cls:""); }
+
+function renderStatus(s){
+  S=s;
+  var lvl=s.level||"FAIL";
+  var dot=q("#heroDot");
+  dot.className="dot "+(lvl==="STRONG"?"ok":lvl==="FAIL"?"bad":"mid");
+  q("#heroState").textContent = lvl==="STRONG" ? "STRONG — all three checks pass"
+    : lvl==="DEVICE" ? "DEVICE — strong failed"
+    : lvl==="BASIC" ? "BASIC — device & strong failed"
+    : "No integrity — keybox or engine problem";
+
+  q("#stTitle").textContent="Integrity estimate · "+lvl;
+  q("#stSub").textContent="keybox "+(s.serial?s.serial.slice(0,12)+"…":"—")+" · "+s.days_left+" d left"+(s.engine_name&&s.engine_name!=="none"?" · "+s.engine_name:"");
+  var icon=q("#stIcon");
+  icon.className="sk"+(lvl==="STRONG"?"":lvl==="FAIL"?" bad":" mid");
+
+  var ck=q("#stChecks"); ck.innerHTML="";
+  [["Basic",s.basic],["Device",s.device],["Strong",s.strong]].forEach(function(x){
+    var w=document.createElement("span"); w.className="ck"; w.title=x[0]+(x[1]?" pass":" fail");
+    w.innerHTML='<svg class="vico '+(x[1]?"pass":"fail")+'" viewBox="0 0 48 48" fill="currentColor">'+(x[1]?CHECK_SVG:FAIL_SVG).replace(/^<svg[^>]*>/,"").replace(/<\/svg>$/,"")+'</svg>';
+    ck.appendChild(w);
+  });
+
+  setKV("#evVerdict", s.verdict+(s.label&&s.label!=="ok"?" — "+s.label:""), s.verdict==="ok"?"ok":"bad");
+  setKV("#evSerial", s.serial||"—");
+  setKV("#evDays", s.days_left+" day(s)", s.days_left>=2?"ok":s.days_left>=1?"mid":"bad");
+  setKV("#evChain", (s.keybox_chain||0)+" certificate(s)", s.keybox_chain>=2?"ok":"bad");
+  setKV("#evSig", s.keybox_sig==1?"valid":(s.keybox_sig==0?"INVALID":"—"), s.keybox_sig==1?"ok":"bad");
+  setKV("#evKm", s.keybox_kmatch==1?"match":(s.keybox_kmatch==2?"no key":"mismatch"), s.keybox_kmatch==1?"ok":"bad");
+  setKV("#evRoot", s.keybox_rootpin==1?"pinned Google root":(s.keybox_sw==1?"AOSP software root":"unpinned"), s.keybox_rootpin==1?"ok":(s.keybox_sw==1?"mid":"bad"));
+  setKV("#evEng", (s.engine_name||"none")+(s.engine==="none"?"":" · "+(s.engine_run==1?"running":s.engine_run==2?"injected (keystore2)":"not running")), s.engine==="none"?"bad":(s.engine_run===0?"bad":"ok"));
+  var pifOk = s.pif==1;
+  setKV("#evPif", (pifOk?"valid":"missing")+(s.pif_source?" · "+s.pif_source:""), pifOk?"ok":"bad");
+  setKV("#evPifDev", s.pif_device ? (s.pif_device+" · "+(s.pif_patch||"—")) : "—", s.pif_device?"":"bad");
+  setKV("#evPifDays", (s.pif_days||0)+" day(s)", s.pif_days>=2?"ok":s.pif_days>=1?"mid":"bad");
+  setKV("#evZyg", s.pif_zygisk==1?"present":(s.pif_zygisk===0?"missing":"unknown"), s.pif_zygisk==1?"ok":(s.pif_zygisk===0?"bad":"mid"));
+  setKV("#evPatch", "sys "+s.patch_sys+" · ven "+s.patch_ven, s.patch_fresh==1?"ok":"mid");
+  setKV("#evPatchTee", (s.patch_tee||"—")+(s.patch_match==1?" · matches fp":(s.patch_match===0?" · differs from fp":"")), s.patch_match==1?"ok":(s.patch_match===0?"bad":"mid"));
+  setKV("#evGms", s.gms||"unknown");
+  q("#evNote").textContent = s.note ? ("Note: "+s.note) : "Each dot is backed by the evidence above: certificate parsing + chain signature verification (real crypto), Google's revocation list, root pinning, engine state and patch level. Verdicts reflect what can be verified on-device — confirm STRONG with a Play Integrity checker app.";
+}
+
+function refreshStatus(){
+  return ui("status").then(function(r){
+    if(r.errno!==0 && !r.stdout){ mockStatus(); return; }
+    try{ renderStatus(JSON.parse(String(r.stdout).trim())); }catch(e){ /* ignore parse error */ }
+  });
+}
+
+/* ---------- config ---------- */
+var CFG={};
+function parseKV(txt){
+  var o={}; String(txt||"").split("\n").forEach(function(l){
+    var i=l.indexOf("="); if(i>0) o[l.slice(0,i)]=l.slice(i+1);
+  });
+  return o;
+}
+function fmtInt(sec){
+  sec=+sec||10800;
+  if(sec%3600===0) return (sec/3600)+" h";
+  return Math.round(sec/60)+" min";
+}
+function loadConfig(){
+  return ui("config").then(function(r){
+    CFG=parseKV(r.stdout);
+    q("#swAuto").checked = CFG.auto_update==="1";
+    q("#swNotify").checked = CFG.notify==="1";
+    q("#swCustom").checked = CFG.custom_keybox==="1";
+    q("#swCustomPif").checked = CFG.custom_pif==="1";
+    q("#intVal").textContent = fmtInt(CFG.interval);
+  });
+}
+function setCfg(k,v){
+  CFG[k]=String(v);
+  return ui("set "+k+" "+String(v)).then(function(r){
+    if(/^ERR/.test(String(r.stdout||""))) toast("Setting failed: "+String(r.stdout).trim());
+  });
+}
+q("#swAuto").addEventListener("change",function(e){ setCfg("auto_update",e.target.checked?1:0).then(function(){ toast(e.target.checked?"Auto update on":"Auto update off"); }); });
+q("#swNotify").addEventListener("change",function(e){ setCfg("notify",e.target.checked?1:0).then(function(){ toast(e.target.checked?"Status notification on":"Status notification off"); }); });
+q("#swCustom").addEventListener("change",function(e){ setCfg("custom_keybox",e.target.checked?1:0).then(function(){ toast(e.target.checked?"Custom keybox — auto-replace disabled":"Automatic keybox management on"); }); });
+q("#swCustomPif").addEventListener("change",function(e){ setCfg("custom_pif",e.target.checked?1:0).then(function(){ toast(e.target.checked?"Custom fingerprint — auto-replace disabled":"Automatic fingerprint management on"); }); });
+
+/* ---------- interval dialog ---------- */
+var PRESETS=[[15,"15 min"],[30,"30 min"],[60,"1 h"],[180,"3 h"],[360,"6 h"],[720,"12 h"],[1440,"24 h"]];
+function openInt(){
+  var cur=Math.round((+CFG.interval||10800)/60);
+  q("#intInp").value=cur;
+  var c=q("#intChips"); c.innerHTML="";
+  PRESETS.forEach(function(p){
+    var b=document.createElement("button"); b.className="chip"+(p[0]===cur?" on":""); b.textContent=p[1];
+    b.addEventListener("click",function(){ saveInt(p[0]); });
+    c.appendChild(b);
+  });
+  var m=q("#intModal"); m.hidden=false; requestAnimationFrame(function(){ m.classList.add("show"); });
+}
+function closeInt(){ var m=q("#intModal"); m.classList.remove("show"); setTimeout(function(){ m.hidden=true; },220); }
+function saveInt(mins){
+  mins=Math.round(+mins||0);
+  if(!(mins>=15&&mins<=1440)){ toast("Use 15 – 1440 minutes"); return; }
+  setCfg("interval",mins*60).then(function(){
+    q("#intVal").textContent=fmtInt(mins*60);
+    closeInt(); toast("Checking every "+fmtInt(mins*60));
+  });
+}
+q("#intRow").addEventListener("click",openInt);
+q("#intClose").addEventListener("click",closeInt);
+q("#intModal").addEventListener("click",function(e){ if(e.target===q("#intModal")) closeInt(); });
+q("#intSave").addEventListener("click",function(){ saveInt(q("#intInp").value); });
+
+/* ---------- actions ---------- */
+var updBusy=false;
+q("#updRow").addEventListener("click",function(){
+  if(updBusy) return;
+  updBusy=true;
+  var pill=q("#updPill"); pill.textContent="Working…"; pill.className="pill busy";
+  toast("Searching sources for a valid keybox…",3000);
+  ui("update").then(function(){
+    var tries=0;
+    var iv=setInterval(function(){
+      tries++;
+      ui("status").then(function(r){
+        var s=null; try{ s=JSON.parse(String(r.stdout).trim()); }catch(e){}
+        var done = s && (s.verdict==="ok" && s.days_left>=1);
+        if(done || tries>=25){
+          clearInterval(iv); updBusy=false;
+          pill.textContent="Run"; pill.className="pill solid";
+          if(s){ renderStatus(s); toast(done ? ("Keybox valid · "+s.days_left+" d left") : "No valid keybox found right now",3200); }
+          else toast("Update finished",2200);
+        }
+      });
+    },2500);
+  });
+});
+q("#chkRow").addEventListener("click",function(){
+  toast("Re-checking…",1500);
+  ui("check").then(function(){ refreshStatus(); toast("Checked"); });
+});
+q("#bkpRow").addEventListener("click",function(){
+  ui("backup").then(function(r){
+    var out=String(r.stdout||"").trim();
+    if(/^OK/.test(out)){ toast("Restored last backup"); refreshStatus(); }
+    else toast("No backup available yet");
+  });
+});
+q("#pifRow").addEventListener("click",function(){
+  if(updBusy) return;
+  updBusy=true;
+  var pill=q("#pifPill"); pill.textContent="Working…"; pill.className="pill busy";
+  toast("Searching fingerprint sources…",3000);
+  ui("pif-update").then(function(){
+    var tries=0;
+    var iv=setInterval(function(){
+      tries++;
+      ui("pif-status").then(function(r){
+        var p=null; try{ p=JSON.parse(String(r.stdout).trim()); }catch(e){}
+        var done = p && p.ok==1 && p.days>=2;
+        if(done || tries>=25){
+          clearInterval(iv); updBusy=false;
+          pill.textContent="Run"; pill.className="pill solid";
+          refreshStatus().then(function(){
+            if(p) toast(done ? ("Fingerprint "+(p.device||"")+" · "+p.days+" d left") : "No valid fingerprint found right now",3200);
+            else toast("Fingerprint update finished",2200);
+          });
+        }
+      });
+    },2500);
+  });
+});
+q("#pifBkpRow").addEventListener("click",function(){
+  ui("pif-restore").then(function(r){
+    var out=String(r.stdout||"").trim();
+    if(/^OK/.test(out)){ toast("Restored last fingerprint"); refreshStatus(); }
+    else toast("No fingerprint backup yet");
+  });
+});
+q("#refBtn").addEventListener("click",function(){ refreshStatus().then(function(){ toast("Refreshed",1200); }); });
+
+/* ---------- sources ---------- */
+var SRC=[];
+function renderSources(list){
+  SRC=list;
+  var c=q("#srcCard"); c.innerHTML="";
+  list.forEach(function(s){
+    var row=document.createElement("div"); row.className="row";
+    row.innerHTML=
+      '<div class="ic '+(s.id==="takr"?"blue":s.id==="specter"?"indigo":s.id==="alwaysstrong"?"teal":s.id==="yurikey"?"green":s.id==="integritybox"?"orange":"slate")+'">'+
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="2.6"/><path d="M5 5v6c0 1.5 3.1 2.6 7 2.6s7-1.1 7-2.6V5"/><path d="M5 11v6c0 1.5 3.1 2.6 7 2.6s7-1.1 7-2.6v-6"/></svg></div>'+
+      '<div class="txt"><div class="h"></div><div class="s"></div></div>'+
+      '<label class="sw"><input type="checkbox"><span class="sl"></span></label>';
+    q(".h",row).textContent=s.name;
+    q(".s",row).textContent=s.desc;
+    var inp=q("input",row); inp.checked=!!s.on;
+    inp.addEventListener("change",function(){
+      setCfg("src_"+s.id, inp.checked?1:0).then(function(){
+        toast((inp.checked?"Enabled ":"Disabled ")+s.name);
+      });
+    });
+    c.appendChild(row);
+  });
+}
+function loadSources(){
+  return ui("sources").then(function(r){
+    try{ renderSources(JSON.parse(String(r.stdout).trim())); }catch(e){}
+  });
+}
+
+/* ---------- fingerprint sources ---------- */
+function renderPifSources(list){
+  var c=q("#pifSrcCard"); if(!c) return; c.innerHTML="";
+  list.forEach(function(s){
+    var row=document.createElement("div"); row.className="row";
+    row.innerHTML=
+      '<div class="ic '+(s.id==="canary"?"purple":"green")+'">'+
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c1.7 0 3 1.3 3 3 0 1.5-.5 3-1.5 4.5"/><path d="M8.5 13.2c.3-2 1.8-3.7 3.5-3.7 2.4 0 4.3 1.9 4.3 4.5 0 1.8-.4 3.5-1.2 5"/><path d="M5.3 12.3C5.7 9 8.5 6.7 12 6.7c1.5 0 2.9.4 4 1.2"/></svg></div>'+
+      '<div class="txt"><div class="h"></div><div class="s"></div></div>'+
+      '<label class="sw"><input type="checkbox"><span class="sl"></span></label>';
+    q(".h",row).textContent=s.name;
+    q(".s",row).textContent=s.desc;
+    var inp=q("input",row); inp.checked=!!s.on;
+    inp.addEventListener("change",function(){
+      setCfg("src_pif_"+s.id, inp.checked?1:0).then(function(){
+        toast((inp.checked?"Enabled ":"Disabled ")+s.name);
+      });
+    });
+    c.appendChild(row);
+  });
+}
+function loadPifSources(){
+  return ui("pif-sources").then(function(r){
+    try{ renderPifSources(JSON.parse(String(r.stdout).trim())); }catch(e){}
+  });
+}
+
+/* ---------- log ---------- */
+function loadLog(){
+  return ui("log").then(function(r){
+    var t=String(r.stdout||"").trim();
+    q("#logBox").textContent = t || "(no log yet)";
+  });
+}
+q("#logRow").addEventListener("click",function(){ loadLog().then(function(){ toast("Log refreshed",1200); }); });
+
+/* ---------- backup subtitle ---------- */
+function loadBkp(){
+  return ui("backup-list").then(function(r){
+    var t=String(r.stdout||"").trim();
+    if(!t){ q("#bkpSub").textContent="no backup yet"; return; }
+    var first=t.split("\n")[0].split("|")[0];
+    q("#bkpSub").textContent="latest: "+first.replace(/^keybox_/,"").replace(/\.xml$/,"");
+  });
+}
+
+/* ---------- preview / demo mode (workspace viewer without root) ---------- */
+function mockStatus(){
+  renderStatus({basic:1,device:1,strong:1,dots:"🟢🟢🟢",level:"STRONG",verdict:"ok",label:"ok",
+    serial:"668fd6d710070f1acd400b0ad267e205",days_left:2,engine:"bundled",engine_run:1,engine_name:"TEESimulator-RS (bundled)",
+    keybox_chain:4,keybox_sig:1,keybox_kmatch:1,keybox_sw:0,keybox_rootpin:1,pif:1,patch_sys:"2026-11-05",
+    patch_ven:"2026-11-05",patch_fresh:1,gms:"26.11.36 (260300)",note:"",
+    pif_fp:"google/bluejay_beta/bluejay:CANARY/ZP11.261016.008/16754936:user/release-keys",pif_device:"bluejay",
+    pif_patch:"2026-11-05",pif_days:11,pif_source:"canary",pif_zygisk:1,patch_eff:"2026-11-05",
+    patch_tee:"2026-11-05",patch_match:1,bundled:1});
+}
+function mockAll(){
+  CFG={interval:"10800",auto_update:"1",notify:"0",custom_keybox:"0",custom_pif:"0"};
+  q("#swAuto").checked=true; q("#swNotify").checked=false; q("#swCustom").checked=false; q("#swCustomPif").checked=false;
+  q("#intVal").textContent=fmtInt(10800);
+  mockStatus();
+  renderPifSources([
+    {id:"canary",name:"Canary miner",desc:"get_the_canary_miner — live Google Canary fingerprints (one .pif.prop per Pixel device)",on:1},
+    {id:"meow",name:"Integrity-Box beta",desc:"MeowDump/Integrity-Box — Pixel 11 (cubs) beta fingerprint",on:1}
+  ]);
+  renderSources([
+    {id:"takr",name:"TAKR (keybox.kowx712.cc)",desc:"Live keybox list from the kowx712 database — newest expiries first",on:1},
+    {id:"specter",name:"Specter catalog",desc:"rawbin.dpejoh.com catalog — providers other than TAKR",on:1},
+    {id:"alwaysstrong",name:"AlwaysStrong",desc:"evoker.qzz.io — AlwaysStrong's rotating keybox",on:1},
+    {id:"yurikey",name:"YuriKey",desc:"github.com/Yurii0307/yurikey main/key",on:1},
+    {id:"integritybox",name:"Integrity-Box",desc:"MeowDump/Integrity-Box — Megatron feed (multi-layer encoded)",on:1},
+    {id:"ddex",name:"ddex",desc:"dare-devil-ex/keyboxxBot keybox.xml",on:0}
+  ]);
+  q("#logBox").textContent="2026-12-15 09:45:53 check failed: verdict=revoked (REVOKED by Google)\n2026-12-15 09:46:00 installed keybox from takr (TAKR/62) serial=790431c7e8d856a2293193a7284f9e5a days=6\n2026-12-15 09:46:01 check ok: keybox healthy (6d left)\n2026-12-15 09:46:02 installed PIF from canary (bluejay) device=bluejay days=11 patch=2026-11-05\n(preview mode — commands run on the device through the root WebUI bridge)";
+  q("#bkpSub").textContent="latest: 20261215_094600";
+}
+
+/* ---------- boot ---------- */
+if(hasBridge()){
+  refreshStatus(); loadConfig(); loadSources(); loadPifSources(); loadBkp();
+  // live-ish refresh: status every 30 s while visible
+  setInterval(function(){ if(!document.hidden && !updBusy) refreshStatus(); },30000);
+}else{
+  mockAll();
+}
+})();
+</script>
+</body>
+</html>
